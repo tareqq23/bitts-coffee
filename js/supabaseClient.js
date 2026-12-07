@@ -62,7 +62,24 @@ function response(status, payload) {
   };
 }
 
+// ── DemoModeGuard (Public Demo Protection) ──
+export const IS_DEMO_MODE = true;
+
+function checkDemoGuard(actionName = 'Aksi ini') {
+  if (IS_DEMO_MODE) {
+    return response(403, {
+      success: false,
+      isDemoMode: true,
+      error: `[DemoGuard] ${actionName} dinonaktifkan dalam Mode Demo Publik untuk melindungi keutuhan database.`
+    });
+  }
+  return null;
+}
+
 async function requireUser() {
+  if (localStorage.getItem('bitts_demo_session') === 'active') {
+    return { id: 'demo-user-id', email: 'adminbitts@demo.local', isDemo: true };
+  }
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
   return user;
@@ -74,12 +91,20 @@ export async function apiFetch(url, options = {}) {
   const path = new URL(url, window.location.origin).pathname;
 
   if (path === '/api/auth/check') {
+    if (localStorage.getItem('bitts_demo_session') === 'active') {
+      return response(200, { success: true, authenticated: true, isDemoMode: true, user: { email: 'adminbitts@demo.local' } });
+    }
     const user = await requireUser();
-    return response(user ? 200 : 401, { success: !!user, authenticated: !!user });
+    return response(user ? 200 : 401, { success: !!user, authenticated: !!user, isDemoMode: IS_DEMO_MODE });
   }
 
   if (path === '/api/login') {
     const { username, password } = body || {};
+    // Demo Mode bypass agar rekruiter bisa langsung login dengan kredensial demo
+    if (username === 'adminbitts' && password === 'bittscoffe2026') {
+      localStorage.setItem('bitts_demo_session', 'active');
+      return response(200, { success: true, token: 'demo-token-bitts-protected', isDemoMode: true, message: 'Login mode demo berhasil!' });
+    }
     const email = username.includes('@') ? username : username;
     const result = await supabase.auth.signInWithPassword({ email, password });
     if (result.error) return response(401, { success: false, error: result.error.message });
@@ -87,6 +112,7 @@ export async function apiFetch(url, options = {}) {
   }
 
   if (path === '/api/logout') {
+    localStorage.removeItem('bitts_demo_session');
     await supabase.auth.signOut();
     return response(200, { success: true });
   }
@@ -112,6 +138,8 @@ export async function apiFetch(url, options = {}) {
   }
 
   if (path === '/api/menu' && method === 'POST') {
+    const guardBlocked = checkDemoGuard('Penambahan menu baru');
+    if (guardBlocked) return guardBlocked;
     const item = body || {};
     const row = {
       name: item.name,
@@ -137,6 +165,8 @@ export async function apiFetch(url, options = {}) {
   if (menuMatch) {
     const id = menuMatch[1];
     if (path.endsWith('/availability') && method === 'PATCH') {
+      const guardBlocked = checkDemoGuard('Perubahan ketersediaan stok');
+      if (guardBlocked) return guardBlocked;
       const { data: current, error: readError } = await supabase.from('menu_items').select('is_available').eq('id', id).single();
       if (readError) return response(404, { success: false, error: readError.message });
       const { error } = await supabase.from('menu_items').update({ is_available: !current.is_available }).eq('id', id);
@@ -144,6 +174,8 @@ export async function apiFetch(url, options = {}) {
       return response(200, { success: true, isAvailable: !current.is_available });
     }
     if (method === 'PUT') {
+      const guardBlocked = checkDemoGuard('Pembaruan data menu');
+      if (guardBlocked) return guardBlocked;
       const item = body || {};
       const update = {
         name: item.name,
@@ -161,6 +193,8 @@ export async function apiFetch(url, options = {}) {
       return response(200, { success: true, data: toMenuItem(data) });
     }
     if (method === 'DELETE') {
+      const guardBlocked = checkDemoGuard('Penghapusan menu');
+      if (guardBlocked) return guardBlocked;
       const { error } = await supabase.from('menu_items').delete().eq('id', id);
       if (error) return response(400, { success: false, error: error.message });
       return response(200, { success: true });
@@ -177,6 +211,8 @@ export async function apiFetch(url, options = {}) {
   }
 
   if (path === '/api/cms' && method === 'PUT') {
+    const guardBlocked = checkDemoGuard('Perubahan konten CMS & informasi toko');
+    if (guardBlocked) return guardBlocked;
     const { data: existing } = await supabase.from('site_content').select('content').eq('id', 'main').maybeSingle();
     const mergedContent = { ...(existing?.content || {}), ...(body || {}) };
     const { data, error } = await supabase.from('site_content').upsert({ id: 'main', content: mergedContent, updated_at: new Date().toISOString() }).select().single();
@@ -185,6 +221,8 @@ export async function apiFetch(url, options = {}) {
   }
 
   if (path === '/api/upload' && method === 'POST') {
+    const guardBlocked = checkDemoGuard('Unggah foto media');
+    if (guardBlocked) return guardBlocked;
     const dataUrl = body?.dataUrl || '';
     const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/i);
     if (!match) return response(415, { success: false, error: 'Format gambar harus JPG, PNG, atau WEBP.' });
@@ -212,6 +250,8 @@ export async function apiFetch(url, options = {}) {
   }
 
   if (path === '/api/restore' && method === 'POST') {
+    const guardBlocked = checkDemoGuard('Pemulihan cadangan data (Restore)');
+    if (guardBlocked) return guardBlocked;
     const backup = body?.data || body || {};
     if (backup.cms && typeof backup.cms === 'object') {
       const { error } = await supabase.from('site_content').upsert({ id: 'main', content: backup.cms, updated_at: new Date().toISOString() });

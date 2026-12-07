@@ -97,10 +97,66 @@
     .btn-login-submit.loading .btn-spinner { display: block; }
     .btn-login-submit.loading .btn-label { display: none; }
     .back-to-site { display: block; text-align: center; margin-top: 24px; font-size: 13px; color: var(--ink-600); text-decoration: none; transition: color var(--transition); }
-    .back-to-site:hover { color: var(--ink-900); }
-    @keyframes fadeUp { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
-    @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
-    @keyframes spin { to { transform:rotate(360deg); } }
+    /* DEMO GUARD CALLOUT */
+    .demo-guard-box {
+      background: #F8F6F0;
+      border: 1.5px dashed #C89D66;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .demo-guard-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .demo-guard-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #7A5330;
+    }
+    .demo-guard-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      background: #EAE3D9;
+      color: #554433;
+      padding: 2px 8px;
+      border-radius: 100px;
+    }
+    .demo-guard-desc {
+      font-size: 12.5px;
+      color: #665544;
+      line-height: 1.5;
+      margin: 0;
+    }
+    .btn-demo-autofill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: #111111;
+      color: #FFFFFF;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-top: 4px;
+    }
+    .btn-demo-autofill:hover {
+      background: #2A2A2A;
+      transform: translateY(-1px);
+    }
     @media (max-width:700px) {
       .login-page { grid-template-columns: 1fr; }
       .brand-panel { display: none; }
@@ -136,9 +192,9 @@
       </div>
       <form id="loginForm" novalidate>
         <div class="form-group">
-            <label class="form-label" for="usernameInput">Email Admin</label>
+            <label class="form-label" for="usernameInput">Username / Email Admin</label>
           <div class="input-wrapper">
-              <input type="email" id="usernameInput" class="form-input" placeholder="Masukkan email admin" autocomplete="username" autofocus required>
+              <input type="text" id="usernameInput" class="form-input" placeholder="adminbitts atau email admin" autocomplete="username" autofocus required>
           </div>
         </div>
         <div class="form-group">
@@ -157,6 +213,20 @@
             Ingat saya di perangkat ini (Tetap masuk 30 hari)
           </label>
         </div>
+        <!-- DemoModeGuard Quick Access Card -->
+        <div class="demo-guard-box" id="demoGuardBox">
+          <div class="demo-guard-header">
+            <span class="demo-guard-badge">🛡️ DemoModeGuard Ready</span>
+            <span class="demo-guard-tag">Demo Publik</span>
+          </div>
+          <p class="demo-guard-desc">
+            Rekruiter &amp; Pengunjung: Masuk ke Admin Dashboard secara aman dalam mode demo (Read-Only).
+          </p>
+          <button type="button" class="btn-demo-autofill" id="demoAutoFillBtn">
+            ⚡ Gunakan Akun Demo (Auto-Login)
+          </button>
+        </div>
+
         <button type="submit" class="btn-login-submit" id="loginBtn">
           <span class="btn-spinner" aria-hidden="true"></span>
           <span class="btn-label">Masuk ke Dashboard</span>
@@ -172,6 +242,19 @@
   const toggleBtn  = document.getElementById('togglePwdBtn');
   const iconEye    = document.getElementById('iconEye');
   const iconEyeOff = document.getElementById('iconEyeOff');
+  const demoBtn    = document.getElementById('demoAutoFillBtn');
+
+  if (demoBtn) {
+    demoBtn.addEventListener('click', () => {
+      document.getElementById('usernameInput').value = 'adminbitts';
+      document.getElementById('passwordInput').value = 'bittscoffe2026';
+      // Auto submit login
+      setTimeout(() => {
+        document.getElementById('loginBtn').click();
+      }, 150);
+    });
+  }
+
   toggleBtn.addEventListener('click', () => {
     const h = pwdInput.type === 'password';
     pwdInput.type = h ? 'text' : 'password';
@@ -197,7 +280,8 @@
       const res  = await window.supabaseLogin({ method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ username, password }) });
       const data = await res.json();
       if (res.ok && data.success) {
-        window.location.href = '/admin';
+        const adminUrl = (window.location.protocol === 'file:' || !window.location.pathname.endsWith('/admin')) ? 'admin.html' : '/admin';
+        window.location.href = adminUrl;
       } else if (res.status === 429) {
         // Rate limit atau lockout
         btn.disabled = false; btn.classList.remove('loading');
@@ -235,7 +319,7 @@
       return;
     }
     window.supabaseAuthCheck().then(d => {
-      if (d && d.authenticated) window.location.replace('/admin');
+      if (d && d.authenticated) window.location.replace(window.location.protocol === 'file:' ? 'admin.html' : '/admin');
     }).catch(() => {});
   };
   checkSupabaseSession();

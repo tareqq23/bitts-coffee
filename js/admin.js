@@ -20,7 +20,8 @@ function authHeaders() {
 }
 
 function handleUnauthorized() {
-  window.location.href = '/admin-login.html';
+  const loginUrl = window.location.protocol === 'file:' ? 'admin-login.html' : '/admin-login.html';
+  window.location.href = loginUrl;
   return true;
 }
 
@@ -48,9 +49,10 @@ function showToast(message, isError = false) {
   toast.className = 'toast-notify active' + (isError ? ' error' : '');
 
   clearTimeout(toast._timer);
+  const duration = (isError || String(message).includes('DemoGuard')) ? 5000 : 3500;
   toast._timer = setTimeout(() => {
     toast.classList.remove('active');
-  }, 3500);
+  }, duration);
 }
 
 // Convert File to Base64
@@ -82,7 +84,10 @@ async function uploadImageToServer(file) {
 
 document.addEventListener('DOMContentLoaded', () => {
   requireUser().then(user => {
-    if (!user) window.location.replace('/admin-login.html');
+    if (!user) {
+      const loginUrl = window.location.protocol === 'file:' ? 'admin-login.html' : '/admin-login.html';
+      window.location.replace(loginUrl);
+    }
   });
   initTabs();
   loadAllData();
@@ -122,8 +127,17 @@ function initTabs() {
 async function loadAllData() {
   const user = await requireUser();
   if (!user) {
-    window.location.replace('/admin-login.html');
+    const loginUrl = window.location.protocol === 'file:' ? 'admin-login.html' : '/admin-login.html';
+    window.location.replace(loginUrl);
     return;
+  }
+  const sessionUserSpan = document.getElementById('demoSessionUser');
+  if (sessionUserSpan) {
+    if (user.isDemo || localStorage.getItem('bitts_demo_session') === 'active') {
+      sessionUserSpan.textContent = 'adminbitts (Akun Demo Rekruiter)';
+    } else {
+      sessionUserSpan.textContent = user.email || 'Admin Utama';
+    }
   }
   await loadMenuData();
   await loadCmsData(); // CMS data must load first — testimoni & settings depend on it
@@ -351,9 +365,11 @@ window.toggleAvailability = async function(id) {
       if (item) item.isAvailable = data.isAvailable;
       renderTable();
       showToast(`Status ketersediaan berhasil diubah ke: ${data.isAvailable ? 'Tersedia' : 'Habis'}`);
+    } else {
+      showToast(data.error || 'Gagal mengubah status ketersediaan', true);
     }
   } catch (err) {
-    showToast('Gagal mengubah status ketersediaan', true);
+    showToast('Gagal mengubah status ketersediaan: ' + err.message, true);
   }
 };
 

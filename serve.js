@@ -71,6 +71,25 @@ if (missingAdminCredentials) {
 const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 const TOKEN_TTL_MS  = 30 * 24 * 60 * 60 * 1000; // 30 hari (sekali login)
 
+// ── 2. DemoModeGuard Middleware ──
+// Melindungi keutuhan database demo publik dari modifikasi/hapus
+const IS_DEMO_MODE = process.env.DEMO_MODE === 'true' || process.env.DEMO_MODE === '1';
+if (IS_DEMO_MODE) {
+  console.info('[SECURITY] 🛡️  DemoModeGuard AKTIF: Mode demo publik berjalan (database dilindungi dalam mode Read-Only).');
+}
+
+function demoModeGuard(res, actionName = 'Aksi ini') {
+  if (IS_DEMO_MODE) {
+    sendJson(res, 403, {
+      success: false,
+      isDemoMode: true,
+      error: `[DemoGuard] ${actionName} dinonaktifkan dalam Mode Demo Publik untuk melindungi keutuhan database demo.`
+    });
+    return false;
+  }
+  return true;
+}
+
 function loadActiveTokens() {
   try {
     if (fs.existsSync(SESSIONS_FILE)) {
@@ -420,20 +439,30 @@ const server = http.createServer(async (req, res) => {
     const authHeader = req.headers['authorization'] || '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
     if (isValidToken(token)) {
-      return sendJson(res, 200, { success: true, authenticated: true });
+      return sendJson(res, 200, { success: true, authenticated: true, isDemoMode: IS_DEMO_MODE });
     } else {
-      return sendJson(res, 401, { success: false, authenticated: false });
+      return sendJson(res, 401, { success: false, authenticated: false, isDemoMode: IS_DEMO_MODE });
     }
+  }
+
+  // 0c. APP CONFIG (Public info, status DemoModeGuard)
+  if (pathname === '/api/config' && method === 'GET') {
+    return sendJson(res, 200, {
+      success: true,
+      isDemoMode: IS_DEMO_MODE,
+      appName: process.env.APP_NAME || 'BITTS Coffee CMS'
+    });
   }
 
   // 1. CMS CONTENT (GET & PUT)
   if (pathname === '/api/cms') {
     if (method === 'GET') {
       const cmsData = readJsonFile(CMS_FILE, {});
-      return sendJson(res, 200, { success: true, data: cmsData });
+      return sendJson(res, 200, { success: true, isDemoMode: IS_DEMO_MODE, data: cmsData });
     }
     if (method === 'PUT') {
       if (!requireAuth(req, res)) return;
+      if (!demoModeGuard(res, 'Perubahan konten CMS & profil toko')) return;
       try {
         const body = sanitizeDeep(await getRequestBody(req));
         const currentCms = readJsonFile(CMS_FILE, {});
@@ -454,6 +483,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (method === 'POST') {
       if (!requireAuth(req, res)) return;
+      if (!demoModeGuard(res, 'Penambahan menu baru')) return;
       try {
         const newItem = sanitizeDeep(await getRequestBody(req));
         if (!newItem.name || !newItem.category || newItem.price === undefined) {
@@ -491,6 +521,7 @@ const server = http.createServer(async (req, res) => {
       // Toggle availability: PATCH /api/menu/:id/availability
       if (parts[3] === 'availability' && method === 'PATCH') {
         if (!requireAuth(req, res)) return;
+        if (!demoModeGuard(res, 'Perubahan ketersediaan stok menu')) return;
         const menuList = readJsonFile(MENU_FILE, []);
         const index = menuList.findIndex(m => m.id === id);
         if (index === -1) return sendJson(res, 404, { success: false, error: 'Menu tidak ditemukan' });
@@ -502,6 +533,7 @@ const server = http.createServer(async (req, res) => {
       // Update menu: PUT /api/menu/:id
       if (method === 'PUT') {
         if (!requireAuth(req, res)) return;
+        if (!demoModeGuard(res, 'Pembaruan data menu')) return;
         try {
           const body = sanitizeDeep(await getRequestBody(req));
           const menuList = readJsonFile(MENU_FILE, []);
@@ -531,6 +563,7 @@ const server = http.createServer(async (req, res) => {
       // Delete menu: DELETE /api/menu/:id
       if (method === 'DELETE') {
         if (!requireAuth(req, res)) return;
+        if (!demoModeGuard(res, 'Penghapusan menu')) return;
         const menuList = readJsonFile(MENU_FILE, []);
         const filtered = menuList.filter(m => m.id !== id);
         if (filtered.length === menuList.length) {
@@ -545,6 +578,7 @@ const server = http.createServer(async (req, res) => {
   // 4. IMAGE / MEDIA UPLOAD: POST /api/upload
   if (pathname === '/api/upload' && method === 'POST') {
     if (!requireAuth(req, res)) return;
+    if (!demoModeGuard(res, 'Unggah foto media')) return;
     try {
       const body = await getRequestBody(req);
       const { dataUrl, fileName } = body;
@@ -625,6 +659,7 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/api/restore' && method === 'POST') {
     if (!requireAuth(req, res)) return;
+    if (!demoModeGuard(res, 'Pemulihan cadangan data (Restore)')) return;
     try {
       const body = await getRequestBody(req);
       if (body.data) {
@@ -643,6 +678,7 @@ const server = http.createServer(async (req, res) => {
   // 7. FACTORY RESET
   if (pathname === '/api/reset' && method === 'POST') {
     if (!requireAuth(req, res)) return;
+    if (!demoModeGuard(res, 'Reset database default')) return;
     return sendJson(res, 200, { success: true, message: 'Data dikembalikan ke pengaturan default!' });
   }
 

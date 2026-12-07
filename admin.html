@@ -43,6 +43,35 @@
     </div>
   </header>
 
+  <!-- DEMOGUARD LIVE BANNER -->
+  <aside class="demo-guard-banner" id="demoGuardBanner" role="region" aria-label="Informasi DemoGuard">
+    <div class="admin-container demo-guard-inner">
+      <div class="demo-guard-main">
+        <div class="demo-guard-icon-wrapper">
+          <span class="demo-guard-pulse"></span>
+          <svg class="demo-guard-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div class="demo-guard-content">
+          <div class="demo-guard-heading">
+            <span class="demo-guard-badge">🛡️ DemoModeGuard Aktif</span>
+            <span class="demo-guard-session">Sesi Eksplorasi Live: <strong id="demoSessionUser">adminbitts (Mode Demo Publik)</strong></span>
+          </div>
+          <p class="demo-guard-desc">
+            Panel ini terhubung langsung ke backend &amp; database live dengan proteksi <strong>DemoGuard Middleware (OWASP Standard)</strong>. Anda dapat leluasa menjelajahi seluruh navigasi CMS, filter katalog, form input, dan media. Operasi manipulasi data (POST / PUT / DELETE) dicegah otomatis untuk menjaga integritas data publik.
+          </p>
+        </div>
+      </div>
+      <div class="demo-guard-tags">
+        <span class="guard-pill"><span class="pill-dot"></span> Backend Guard Active</span>
+        <span class="guard-pill"><span class="pill-dot"></span> Supabase RLS Safe</span>
+        <span class="guard-pill"><span class="pill-dot"></span> Read-Only Live Mode</span>
+      </div>
+    </div>
+  </aside>
+
   <!-- NAVIGATION TABS -->
   <div class="admin-tabs-wrapper">
     <div class="admin-container">
@@ -681,6 +710,7 @@
     // Logout handler
     document.getElementById('logoutBtn').addEventListener('click', async () => {
       try {
+        localStorage.removeItem('bitts_demo_session');
         const { supabase } = await import('./js/supabaseClient.js');
         await supabase.auth.signOut();
       } catch(_) {}

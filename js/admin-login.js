@@ -1,27 +1,18 @@
-import { supabase } from './supabaseClient.js';
-
-function response(status, payload) {
-  return {
-    status,
-    ok: status >= 200 && status < 300,
-    async json() { return payload; }
-  };
-}
+import { apiFetch, supabase } from './supabaseClient.js';
 
 window.supabaseLogin = async (options) => {
-  const body = JSON.parse(options.body || '{}');
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: body.username,
-    password: body.password
-  });
-  if (error) return response(401, { success: false, error: error.message });
-  return response(200, { success: true, token: data.session?.access_token });
+  return apiFetch('/api/login', options);
 };
 
 window.supabaseAuthCheck = async () => {
-  const { data: { user } } = await supabase.auth.getUser();
-  return { success: !!user, authenticated: !!user };
+  const res = await apiFetch('/api/auth/check');
+  return res.json();
 };
 
-const existingSession = await supabase.auth.getSession();
-if (existingSession.data.session) window.location.replace('/admin');
+const adminTarget = window.location.protocol === 'file:' ? 'admin.html' : '/admin';
+if (localStorage.getItem('bitts_demo_session') === 'active') {
+  window.location.replace(adminTarget);
+} else {
+  const existingSession = await supabase.auth.getSession();
+  if (existingSession.data.session) window.location.replace(adminTarget);
+}
